@@ -114,6 +114,7 @@ class Note:
     text: str
     melding: Melding
     user: User
+    updated_at: datetime
     # Set on the note that records why a melding was reclassified, pointing at the classification
     # the melding was moved to. None for a note that was written by hand.
     classification: Classification | None = None
@@ -121,4 +122,3 @@ class Note:
     # The text of the parent note is stored separately to keep a snapshot of its content.
     parent_note_text_snapshot: str | None = None
     parent_updated_at_snapshot: datetime | None = None
-    updated_at: datetime | None = None

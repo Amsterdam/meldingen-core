@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -8,6 +9,19 @@ from meldingen_core.exceptions import NotFoundException
 from meldingen_core.factories import BaseNoteFactory
 from meldingen_core.models import Melding, Note, User
 from meldingen_core.repositories import BaseMeldingRepository, BaseNoteRepository
+
+
+def test_note_accepts_explicit_updated_at() -> None:
+    updated_at = datetime(2025, 1, 1, tzinfo=UTC)
+    note = Note(
+        id=1,
+        text="a note",
+        melding=Melding(text="melding"),
+        user=User(id=1, username="behandelaar", email="behandelaar@example.com"),
+        updated_at=updated_at,
+    )
+
+    assert note.updated_at == updated_at
 
 
 def test_can_instantiate_note_create_action() -> None:
@@ -62,7 +76,9 @@ async def test_note_create_action_raises_not_found_when_melding_does_not_exist()
 async def test_note_creation_with_parent_note() -> None:
     melding = Melding(text="melding")
     user = User(id=1, username="behandelaar", email="behandelaar@example.com")
-    parent_note = Note(id=1, text="parent note", melding=melding, user=user)
+    parent_note = Note(
+        id=1, text="parent note", melding=melding, user=user, updated_at=datetime(2025, 1, 1, tzinfo=UTC)
+    )
 
     note_repository = Mock(BaseNoteRepository)
     note_repository.save = AsyncMock()
