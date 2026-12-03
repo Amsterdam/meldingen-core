@@ -5,8 +5,6 @@ import pytest
 
 from meldingen_core.actions.asset import ListAssetsAction
 from meldingen_core.actions.melding import (
-    AssetData,
-    MeldingAddAssetAction,
     MeldingAddAttachmentsAction,
     MeldingAddContactInfoAction,
     MeldingAnswerDeleteAction,
@@ -16,7 +14,6 @@ from meldingen_core.actions.melding import (
     MeldingCompleteAction,
     MeldingContactInfoAddedAction,
     MeldingCreateAction,
-    MeldingDeleteAssetAction,
     MeldingListAction,
     MeldingListQuestionsAnswersAction,
     MeldingPlanAction,
@@ -39,7 +36,7 @@ from meldingen_core.factories import BaseAssetFactory, BaseNoteFactory
 from meldingen_core.filters import RepositoryFilters
 from meldingen_core.labels import BaseLabelReplacer
 from meldingen_core.mail import BaseMeldingCompleteMailer, BaseMeldingConfirmationMailer
-from meldingen_core.managers import RelationshipExistsException, RelationshipManager
+from meldingen_core.managers import RelationshipManager
 from meldingen_core.models import Answer, Asset, AssetType, Classification, Label, Melding, Note, Question, Source, User
 from meldingen_core.reclassification import BaseReclassification, ReclassificationNotAllowedException
 from meldingen_core.repositories import (
@@ -1016,28 +1013,6 @@ async def test_submit_melding_melding_not_found() -> None:
 
 
 @pytest.mark.anyio
-async def test_add_asset_asset_type_not_found() -> None:
-    asset_type_repository = Mock(BaseAssetTypeRepository)
-    asset_type_repository.retrieve.return_value = None
-
-    melding_repository = Mock(BaseMeldingRepository)
-
-    asset_repository = Mock(BaseAssetRepository)
-    asset_repository.find_by_external_id_and_asset_type_id.return_value = None
-
-    action: MeldingAddAssetAction[Melding, Asset, AssetType] = MeldingAddAssetAction(
-        melding_repository,
-        asset_repository,
-        asset_type_repository,
-        Mock(BaseAssetFactory),
-        AsyncMock(RelationshipManager),
-    )
-
-    with pytest.raises(NotFoundException):
-        await action(123, AssetData("external_id", 456, "label", "subtype"))
-
-
-@pytest.mark.anyio
 @pytest.mark.parametrize("label, subtype", [("new label", "new subtype")])
 async def test_set_assets_updates_existing_properties(label: str, subtype: str) -> None:
     asset_type = AssetType(id=456, name="type", class_name="class_name", arguments={}, max_assets=10)
@@ -1230,190 +1205,6 @@ async def test_set_assets_creates_and_saves_new_asset() -> None:
 
 
 @pytest.mark.anyio
-async def test_add_asset_asset_does_not_yet_exist() -> None:
-    asset_type = AssetType(id=456, name="type", class_name="class_name", arguments={}, max_assets=10)
-
-    asset_type_repository = Mock(BaseAssetTypeRepository)
-    asset_type_repository.retrieve.return_value = asset_type
-    asset_type_repository.find_by_melding.return_value = asset_type
-
-    relationship_manager = AsyncMock(RelationshipManager)
-    relationship_manager.get_related.return_value = [Mock(Asset) for _ in range(5)]
-
-    asset_repository = Mock(BaseAssetRepository)
-    asset_repository.find_by_external_id_and_asset_type_id.return_value = None
-
-    melding_repository = Mock(BaseMeldingRepository)
-
-    action: MeldingAddAssetAction[Melding, Asset, AssetType] = MeldingAddAssetAction(
-        melding_repository,
-        asset_repository,
-        asset_type_repository,
-        Mock(BaseAssetFactory),
-        relationship_manager,
-    )
-
-    melding = await action(123, AssetData("external_id", 456, "label", "subtype"))
-    assert melding is not None
-
-
-@pytest.mark.anyio
-async def test_add_asset_asset_exists() -> None:
-    asset_type = AssetType(id=456, name="type", class_name="class_name", arguments={}, max_assets=10)
-
-    asset_type_repository = Mock(BaseAssetTypeRepository)
-    asset_type_repository.retrieve.return_value = asset_type
-    asset_type_repository.find_by_melding.return_value = asset_type
-
-    relationship_manager = AsyncMock(RelationshipManager)
-    relationship_manager.get_related.return_value = [Mock(Asset) for _ in range(5)]
-
-    melding_repository = Mock(BaseMeldingRepository)
-
-    action: MeldingAddAssetAction[Melding, Asset, AssetType] = MeldingAddAssetAction(
-        melding_repository,
-        Mock(BaseAssetRepository),
-        asset_type_repository,
-        Mock(BaseAssetFactory),
-        relationship_manager,
-    )
-
-    melding = await action(123, AssetData("external_id", 456, "label", "subtype"))
-    assert melding is not None
-
-
-@pytest.mark.anyio
-async def test_add_asset_asset_type_on_melding_does_not_exist() -> None:
-    asset_type = AssetType(id=456, name="type", class_name="class_name", arguments={}, max_assets=10)
-
-    asset_type_repository = Mock(BaseAssetTypeRepository)
-    asset_type_repository.retrieve.return_value = asset_type
-    asset_type_repository.find_by_melding.return_value = None
-
-    relationship_manager = AsyncMock(RelationshipManager)
-    relationship_manager.get_related.return_value = [Mock(Asset) for _ in range(5)]
-
-    melding_repository = Mock(BaseMeldingRepository)
-
-    action: MeldingAddAssetAction[Melding, Asset, AssetType] = MeldingAddAssetAction(
-        melding_repository,
-        Mock(BaseAssetRepository),
-        asset_type_repository,
-        Mock(BaseAssetFactory),
-        relationship_manager,
-    )
-
-    with pytest.raises(NotFoundException):
-        await action(123, AssetData("external_id", 456, "label", "subtype"))
-
-
-@pytest.mark.anyio
-async def test_add_asset_asset_type_does_not_exist() -> None:
-    asset_type_repository = Mock(BaseAssetTypeRepository)
-    asset_type_repository.retrieve.return_value = None
-    asset_type_repository.find_by_melding.return_value = AssetType(
-        id=789, name="different_asset_type", class_name="different_class_name", arguments={}, max_assets=1
-    )
-
-    relationship_manager = AsyncMock(RelationshipManager)
-    relationship_manager.get_related.return_value = [Mock(Asset) for _ in range(5)]
-
-    melding_repository = Mock(BaseMeldingRepository)
-
-    action: MeldingAddAssetAction[Melding, Asset, AssetType] = MeldingAddAssetAction(
-        melding_repository,
-        Mock(BaseAssetRepository),
-        asset_type_repository,
-        Mock(BaseAssetFactory),
-        relationship_manager,
-    )
-
-    with pytest.raises(NotFoundException):
-        await action(123, AssetData("external_id", 456, "label", "subtype"))
-
-
-@pytest.mark.anyio
-async def test_add_asset_wrong_asset_type() -> None:
-    asset_type = AssetType(id=456, name="type", class_name="class_name", arguments={}, max_assets=10)
-    asset_type_repository = Mock(BaseAssetTypeRepository)
-
-    asset_type_repository.retrieve.return_value = asset_type
-    asset_type_repository.find_by_melding.return_value = AssetType(
-        id=789, name="different_asset_type", class_name="different_class_name", arguments={}, max_assets=1
-    )
-
-    relationship_manager = AsyncMock(RelationshipManager)
-    relationship_manager.get_related.return_value = [Mock(Asset) for _ in range(5)]
-
-    melding_repository = Mock(BaseMeldingRepository)
-
-    action: MeldingAddAssetAction[Melding, Asset, AssetType] = MeldingAddAssetAction(
-        melding_repository,
-        Mock(BaseAssetRepository),
-        asset_type_repository,
-        Mock(BaseAssetFactory),
-        relationship_manager,
-    )
-
-    with pytest.raises(InvalidInputException):
-        await action(123, AssetData("external_id", 456, "label", "subtype"))
-
-
-@pytest.mark.anyio
-async def test_add_asset_already_linked() -> None:
-    asset_type = AssetType(id=456, name="type", class_name="class_name", arguments={}, max_assets=10)
-
-    asset_type_repository = Mock(BaseAssetTypeRepository)
-    asset_type_repository.retrieve.return_value = asset_type
-    asset_type_repository.find_by_melding.return_value = asset_type
-
-    relationship_manager = AsyncMock(RelationshipManager)
-    relationship_manager.add_relationship.side_effect = RelationshipExistsException("Relationship already exists")
-    relationship_manager.get_related.return_value = [Mock(Asset) for _ in range(5)]
-
-    melding_repository = Mock(BaseMeldingRepository)
-
-    action: MeldingAddAssetAction[Melding, Asset, AssetType] = MeldingAddAssetAction(
-        melding_repository,
-        Mock(BaseAssetRepository),
-        asset_type_repository,
-        Mock(BaseAssetFactory),
-        relationship_manager,
-    )
-
-    with pytest.raises(RelationshipExistsException):
-        await action(123, AssetData("external_id", 456, "label", "subtype"))
-
-
-@pytest.mark.anyio
-async def test_add_asset_limit_exceeded() -> None:
-    asset_type = AssetType(id=456, name="type", class_name="class_name", arguments={}, max_assets=5)
-
-    asset_type_repository = Mock(BaseAssetTypeRepository)
-    asset_type_repository.retrieve.return_value = asset_type
-    asset_type_repository.find_by_melding.return_value = asset_type
-
-    asset_repository = Mock(BaseAssetRepository)
-    asset_repository.find_by_external_id_and_asset_type_id.return_value = None
-
-    relationship_manager = AsyncMock(RelationshipManager)
-    relationship_manager.get_related.return_value = [Mock(Asset) for _ in range(5)]
-
-    melding_repository = Mock(BaseMeldingRepository)
-
-    action: MeldingAddAssetAction[Melding, Asset, AssetType] = MeldingAddAssetAction(
-        melding_repository,
-        asset_repository,
-        asset_type_repository,
-        Mock(BaseAssetFactory),
-        relationship_manager,
-    )
-
-    with pytest.raises(LimitReachedException):
-        await action(123, AssetData("external_id", 456, "label", "subtype"))
-
-
-@pytest.mark.anyio
 async def test_list_assets() -> None:
     melding_id = 123
 
@@ -1441,86 +1232,6 @@ async def test_list_assets_melding_not_found() -> None:
 
     with pytest.raises(NotFoundException):
         await action(melding_id)
-
-
-@pytest.mark.anyio
-async def test_delete_asset_asset_does_not_exist() -> None:
-    asset_repository = Mock(BaseAssetRepository)
-    asset_repository.retrieve.return_value = None
-
-    melding_repository = Mock(BaseMeldingRepository)
-
-    action: MeldingDeleteAssetAction[Melding, Asset] = MeldingDeleteAssetAction(
-        melding_repository,
-        asset_repository,
-        AsyncMock(RelationshipManager),
-    )
-
-    with pytest.raises(NotFoundException):
-        await action(123, 456)
-
-
-@pytest.mark.anyio
-async def test_delete_asset_asset_does_not_belong_to_melding() -> None:
-    melding = Melding(
-        "text",
-    )
-    asset = Asset(
-        id=456,
-        external_id="external_id",
-        type=AssetType(id=789, name="type", class_name="class_name", arguments={}, max_assets=3),
-        melding=melding,
-        label="label",
-        subtype="subtype",
-    )
-    asset_repository = Mock(BaseAssetRepository)
-    asset_repository.retrieve.return_value = asset
-
-    melding_repository = AsyncMock(BaseMeldingRepository)
-    melding_repository.retrieve.return_value = Melding("different melding")
-
-    action: MeldingDeleteAssetAction[Melding, Asset] = MeldingDeleteAssetAction(
-        melding_repository,
-        asset_repository,
-        AsyncMock(RelationshipManager),
-    )
-
-    with pytest.raises(NotFoundException):
-        await action(123, 456)
-
-
-@pytest.mark.anyio
-async def test_delete_asset_asset_exists() -> None:
-    melding = Melding(
-        "text",
-    )
-    asset = Asset(
-        id=456,
-        external_id="external_id",
-        type=AssetType(id=789, name="type", class_name="class_name", arguments={}, max_assets=3),
-        melding=melding,
-        label="label",
-        subtype="subtype",
-    )
-    melding.assets = [asset]
-    asset_repository = Mock(BaseAssetRepository)
-    asset_repository.retrieve.return_value = asset
-
-    melding_repository = AsyncMock(BaseMeldingRepository)
-    melding_repository.retrieve.return_value = melding
-
-    relationship_manager = AsyncMock(RelationshipManager)
-    relationship_manager.get_related.return_value = [asset]
-
-    action: MeldingDeleteAssetAction[Melding, Asset] = MeldingDeleteAssetAction(
-        melding_repository,
-        asset_repository,
-        relationship_manager,
-    )
-
-    await action(123, 456)
-
-    asset_repository.delete.assert_awaited_once_with(456)
 
 
 @pytest.mark.anyio
